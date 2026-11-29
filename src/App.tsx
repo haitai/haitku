@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  blockText,
   dayLabel,
   fullLabel,
   loadPosts,
@@ -22,6 +23,18 @@ import {
 } from './data';
 
 const PAGE = 60;
+const SITE_TITLE = 'haitku · 一个人的微博客';
+
+/* 单条动态的标题：取正文首行，图片动态退回到日期 */
+function postTitle(post: Post): string {
+  const raw = post.text || (post.blocks ?? []).map(blockText).find((t) => t.trim()) || '';
+  const line = raw.replace(/\s+/g, ' ').trim();
+  const chars = Array.from(line);
+  const label = chars.length
+    ? chars.length > 48 ? `${chars.slice(0, 48).join('')}…` : line
+    : `${fullLabel(post.date)} 的动态`;
+  return `${label} · haitku`;
+}
 
 /* 搜索语法：y:2026 限定年份，has:image 只看有图，其余词按全文关键词处理 */
 type ParsedQuery = { keyword: string; year: number | 'all'; mediaOnly: boolean };
@@ -475,6 +488,11 @@ export default function App() {
       window.removeEventListener('focus', onFocus);
     };
   }, [refresh]);
+
+  /* 单条视图：网页标题跟随当前动态，关闭后恢复站点标题 */
+  useEffect(() => {
+    document.title = active ? postTitle(active) : SITE_TITLE;
+  }, [active]);
 
   /* 深链：弹窗打开时写入 hash */
   useEffect(() => {
