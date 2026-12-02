@@ -9,12 +9,11 @@ import {
 } from 'react';
 import {
   blockText,
-  dayLabel,
   fullLabel,
   loadPosts,
   nf,
+  postTimeLabel,
   searchText,
-  timeLabel,
   yearOf,
   type Block,
   type Payload,
@@ -23,7 +22,7 @@ import {
 } from './data';
 
 const PAGE = 60;
-const SITE_TITLE = 'haitku · 一个人的微博客';
+const SITE_TITLE = 'haitku';
 
 /* 单条动态的标题：取正文首行，图片动态退回到日期 */
 function postTitle(post: Post): string {
@@ -61,12 +60,12 @@ function parseQuery(raw: string): ParsedQuery {
 
 /* ---------------------------------- 图标 --------------------------------- */
 
-const Mark = () => (
-  <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-    <rect width="32" height="32" rx="9" fill="#0d8ae0" />
+const CircleMark = () => (
+  <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+    <circle cx="16" cy="16" r="16" fill="currentColor" />
     <path
-      fill="#fff"
-      transform="translate(4.5 5.5) scale(0.96)"
+      fill="var(--surface)"
+      transform="translate(5 6) scale(0.88)"
       d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"
     />
   </svg>
@@ -351,7 +350,7 @@ function PostCard({
       onClick={() => onOpen(post)}
       tabIndex={0}
       role="button"
-      aria-label={`打开 ${post.date} 的动态`}
+      aria-label={`打开 ${fullLabel(post.date)} 的动态`}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -359,12 +358,14 @@ function PostCard({
         }
       }}
     >
-      <div className="post__meta">
-        <span className="post__day">{dayLabel(post.date)}</span>
-        <span className="post__time">{timeLabel(post.date)}</span>
-        {post.media ? <span className="post__media">{post.media} 图</span> : null}
-      </div>
-      <div className="post__main">
+      <header className="post__head">
+        <div className="post__avatar" aria-hidden="true"><CircleMark /></div>
+        <div className="post__identity">
+          <span className="post__author">haitku</span>
+          <span className="post__handle">@haitku · 一个人的微博客</span>
+        </div>
+      </header>
+      <div className="post__body">
         {post.text && <p className="post__text">{richText(post.text, q)}</p>}
         {post.cover && (
           <div className="post__thumb">
@@ -372,6 +373,16 @@ function PostCard({
             <span className="post__thumb-hint">查看大图</span>
           </div>
         )}
+      </div>
+      <footer className="post__foot">
+        <time className="post__time" dateTime={post.date}>{postTimeLabel(post.date)}</time>
+        {post.media ? (
+          <>
+            <span className="post__dot" aria-hidden="true">·</span>
+            <span className="post__media-count">{post.media} 张图片</span>
+          </>
+        ) : null}
+        <span className="post__dot" aria-hidden="true">·</span>
         <div className="post__tools">
           <button
             type="button"
@@ -385,7 +396,7 @@ function PostCard({
             <span>复制链接</span>
           </button>
         </div>
-      </div>
+      </footer>
     </article>
   );
 }
@@ -409,23 +420,11 @@ export default function App() {
   const [showTop, setShowTop] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
-  const toolbarRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const deferredQuery = useDeferredValue(query.trim());
   const { keyword, year, mediaOnly } = useMemo(() => parseQuery(deferredQuery), [deferredQuery]);
-
-  /* 记录工具条高度，供年份标题吸顶使用 */
-  useEffect(() => {
-    const el = toolbarRef.current;
-    if (!el) return;
-    const apply = () => document.documentElement.style.setProperty("--tb", `${el.offsetHeight}px`);
-    apply();
-    const ro = new ResizeObserver(apply);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [payload]);
 
   /* 主题 */
   useEffect(() => {
@@ -627,85 +626,81 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="hero">
-        <div className="hero__art" aria-hidden="true" />
-        <div className="hero__shade" aria-hidden="true" />
-        <div className="wrap hero__inner">
-          <nav className="hero__nav">
-            <a className="brand" href="#top" aria-label="haitku 首页">
-              <Mark />
-              <span className="brand__name">haitku</span>
-            </a>
-          </nav>
-
-          <div className="hero__copy">
-            <h1 className="hero__title">haitku</h1>
-            <p className="hero__desc">
-              {loading
-                ? '正在从 Notion 取回这些年的碎碎念…'
-                : `从 2007 年写到今天，${nf.format(posts.length)} 条流水账都在这儿。`}
-            </p>
+      <section className="profile" aria-label="博主信息">
+        <div className="profile__card">
+          <div className="profile__cover" aria-hidden="true" />
+          <div className="profile__content wrap">
+            <div className="profile__avatar" aria-hidden="true"><CircleMark /></div>
+            <div className="profile__identity">
+              <h1 className="profile__name">haitku</h1>
+              <p className="profile__handle">@haitku · 一个人的微博客</p>
+              <p className="profile__bio">
+                {loading
+                  ? '正在从 Notion 取回这些年的碎碎念…'
+                  : `从 2007 年写到今天，${nf.format(posts.length)} 条流水账都在这儿。`}
+              </p>
+            </div>
           </div>
         </div>
-      </header>
 
-      <div className="toolbar" id="top" ref={toolbarRef}>
-        <div className="wrap toolbar__inner">
-          <label className="search">
-            <span className="search__ico">{Ico.search}</span>
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => onQuery(e.target.value)}
-              placeholder="搜索"
-              aria-label="搜索动态"
-              spellCheck={false}
-            />
-            {query ? (
+        <div className="toolbar" id="top">
+          <div className="wrap toolbar__inner">
+            <label className="search">
+              <span className="search__ico">{Ico.search}</span>
+              <input
+                ref={searchRef}
+                value={query}
+                onChange={(e) => onQuery(e.target.value)}
+                placeholder="搜索"
+                aria-label="搜索动态"
+                spellCheck={false}
+              />
+              {query ? (
+                <button
+                  type="button"
+                  className="search__clear"
+                  onClick={() => {
+                    onQuery('');
+                    searchRef.current?.focus();
+                  }}
+                  aria-label="清空搜索"
+                >
+                  {Ico.x}
+                </button>
+              ) : (
+                <kbd className="search__kbd">/</kbd>
+              )}
+              {!query && (
+                <span className="search__hint" aria-hidden="true">
+                  <code>y:2026</code> 年份 · <code>has:image</code> 有图
+                </span>
+              )}
+            </label>
+
+            <div className="toolbar__side">
+              <a
+                className="iconbtn iconbtn--plain"
+                href="/rss"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="RSS 订阅"
+                title="RSS 订阅"
+              >
+                {Ico.rss}
+              </a>
               <button
                 type="button"
-                className="search__clear"
-                onClick={() => {
-                  onQuery('');
-                  searchRef.current?.focus();
-                }}
-                aria-label="清空搜索"
+                className="iconbtn iconbtn--plain"
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+                title="切换主题"
               >
-                {Ico.x}
+                {theme === 'dark' ? Ico.sun : Ico.moon}
               </button>
-            ) : (
-              <kbd className="search__kbd">/</kbd>
-            )}
-            {!query && (
-              <span className="search__hint" aria-hidden="true">
-                <code>y:2026</code> 年份 · <code>has:image</code> 有图
-              </span>
-            )}
-          </label>
-
-          <div className="toolbar__side">
-            <a
-              className="iconbtn iconbtn--plain"
-              href="/rss"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="RSS 订阅"
-              title="RSS 订阅"
-            >
-              {Ico.rss}
-            </a>
-            <button
-              type="button"
-              className="iconbtn iconbtn--plain"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
-              title="切换主题"
-            >
-              {theme === 'dark' ? Ico.sun : Ico.moon}
-            </button>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       <main className="wrap main" id="feed">
         {filtering && !loading && (
@@ -763,10 +758,6 @@ export default function App() {
 
         {groups.map((group) => (
           <section className="year" key={group.year}>
-            <div className="year__head">
-              <h2>{group.year}</h2>
-              <span className="year__rule" />
-            </div>
             <div className="year__list">
               {group.items.map((post) => (
                 <PostCard key={post.id} post={post} q={keyword} onOpen={setActive} onCopy={copy} />
