@@ -361,8 +361,8 @@ function PostCard({
       <header className="post__head">
         <div className="post__avatar" aria-hidden="true"><CircleMark /></div>
         <div className="post__identity">
-          <span className="post__author">haitku</span>
-          <span className="post__handle">@haitku · 一个人的微博客</span>
+          <span className="post__author">haitai</span>
+          <span className="post__handle">@t.huhaitai.com</span>
         </div>
       </header>
       <div className="post__body">
@@ -632,8 +632,8 @@ export default function App() {
           <div className="profile__content wrap">
             <div className="profile__avatar" aria-hidden="true"><CircleMark /></div>
             <div className="profile__identity">
-              <h1 className="profile__name">haitku</h1>
-              <p className="profile__handle">@haitku · 一个人的微博客</p>
+              <h1 className="profile__name">haitai</h1>
+              <p className="profile__handle">@t.huhaitai.com</p>
               <p className="profile__bio">
                 {loading
                   ? '正在从 Notion 取回这些年的碎碎念…'
