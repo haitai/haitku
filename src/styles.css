@@ -1064,7 +1064,7 @@ html[data-theme='dark'] .is-hl {
 }
 
 .sheet__nav {
-  display: flex;
+  display: none; /*flex*/
   gap: 6px;
   margin-left: auto;
 }
