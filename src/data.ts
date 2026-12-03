@@ -173,7 +173,7 @@ export const fullLabel = (date: string) => {
 /* 帖子时间线专用：保留年份，不带星期 */
 export const postTimeLabel = (date: string) => {
   const { y } = parts(date);
-  return `${y} 年 ${dayLabel(date)} ${timeLabel(date)}`;
+  return `${y}年${dayLabel(date)} ${timeLabel(date)}`;
 };
 
 export const nf = new Intl.NumberFormat('zh-CN');
