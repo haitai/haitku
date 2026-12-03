@@ -35,7 +35,7 @@ function postTitle(post: Post): string {
   return `${label} · haitku`;
 }
 
-/* 搜索语法：y:2026 限定年份，has:image 只看有图，其余词按全文关键词处理 */
+/* 搜索语法：y:2026 限定年份，has:img 只看有图，其余词按全文关键词处理 */
 type ParsedQuery = { keyword: string; year: number | 'all'; mediaOnly: boolean };
 
 function parseQuery(raw: string): ParsedQuery {
@@ -49,7 +49,7 @@ function parseQuery(raw: string): ParsedQuery {
       year = Number(y[1]);
       continue;
     }
-    if (/^has:image$/i.test(token)) {
+    if (/^has:img$/i.test(token)) {
       mediaOnly = true;
       continue;
     }
@@ -418,6 +418,7 @@ export default function App() {
     return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
   const [showTop, setShowTop] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -467,7 +468,7 @@ export default function App() {
     const tokens = [q0];
     const y0 = params.get('y');
     if (y0 && /^\d{4}$/.test(y0) && !/y:\d{4}/i.test(q0)) tokens.push(`y:${y0}`);
-    if (params.get('img') === '1' && !/has:image/i.test(q0)) tokens.push('has:image');
+    if (params.get('img') === '1' && !/has:img/i.test(q0)) tokens.push('has:img');
     const next = tokens.filter(Boolean).join(' ');
     if (next) setQuery(next);
 
@@ -591,7 +592,14 @@ export default function App() {
     setActive(filtered[Math.floor(Math.random() * filtered.length)]);
   }, [filtered]);
 
-  /* 键盘：/ 聚焦搜索、r 随机看一条、Esc 退出搜索框 */
+  const step = useCallback((dir: 1 | -1) => {
+    if (!active) return;
+    const i = filtered.findIndex((p) => p.id === active.id);
+    const next = filtered[i + dir];
+    if (next) setActive(next);
+  }, [active, filtered]);
+
+  /* 键盘：/ 聚焦搜索、r 随机看一条、Esc 退出搜索框；弹层内 ←/→ 切换条目 */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -602,6 +610,11 @@ export default function App() {
         return;
       }
       if (typing) return;
+      if (active && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        step(e.key === 'ArrowLeft' ? -1 : 1);
+        return;
+      }
       if (e.key === '/') {
         e.preventDefault();
         searchRef.current?.focus();
@@ -612,14 +625,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, random]);
-
-  const step = (dir: 1 | -1) => {
-    if (!active) return;
-    const i = filtered.findIndex((p) => p.id === active.id);
-    const next = filtered[i + dir];
-    if (next) setActive(next);
-  };
+  }, [active, random, step]);
 
   const loading = !payload && !error;
   const filtering = Boolean(deferredQuery);
@@ -636,7 +642,7 @@ export default function App() {
               <p className="profile__handle">@t.huhaitai.com</p>
               <p className="profile__bio">
                 {loading
-                  ? '正在从 Notion 取回这些年的碎碎念…'
+                  ? '正在从 Notion 取回数据…'
                   : `从 2007 年写到今天，${nf.format(posts.length)} 条流水账都在这儿。`}
               </p>
             </div>
@@ -651,7 +657,9 @@ export default function App() {
                 ref={searchRef}
                 value={query}
                 onChange={(e) => onQuery(e.target.value)}
-                placeholder="搜索"
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                placeholder={searchFocused && !query ? 'y:2026 年份 · has:img 有图' : '搜索'}
                 aria-label="搜索动态"
                 spellCheck={false}
               />
@@ -669,11 +677,6 @@ export default function App() {
                 </button>
               ) : (
                 <kbd className="search__kbd">/</kbd>
-              )}
-              {!query && (
-                <span className="search__hint" aria-hidden="true">
-                  <code>y:2026</code> 年份 · <code>has:image</code> 有图
-                </span>
               )}
             </label>
 
@@ -749,7 +752,7 @@ export default function App() {
         {!loading && !error && filtered.length === 0 && (
           <div className="state">
             <h2>没有匹配的动态</h2>
-            <p>换个关键词试试，也可以用 y:2026 限定年份、has:image 只看有图。</p>
+            <p>换个关键词试试，也可以用 y:2026 限定年份、has:img 只看有图。</p>
             <button type="button" className="btn" onClick={() => onQuery('')}>
               查看全部
             </button>
@@ -809,28 +812,65 @@ export default function App() {
       >
         {active && (
           <div className="sheet__panel">
-            <div className="sheet__head">
-              <time>{fullLabel(active.date)}</time>
-              <button type="button" className="iconbtn iconbtn--plain" onClick={() => setActive(null)} aria-label="关闭">
-                {Ico.x}
-              </button>
-            </div>
             <div className="sheet__scroll">
-              {active.text && <p className="sheet__text">{richText(active.text, '')}</p>}
-              {active.blocks?.length ? <Body blocks={active.blocks} q="" /> : null}
-            </div>
-            <div className="sheet__foot">
-              <button type="button" className="btn btn--ghost" onClick={() => copy(active)}>
-                {Ico.copy}
-                复制链接
-              </button>
-              <div className="sheet__nav">
-                <button type="button" onClick={() => step(-1)} aria-label="上一条">
-                  ←
-                </button>
-                <button type="button" onClick={() => step(1)} aria-label="下一条">
-                  →
-                </button>
+              <div className="wrap">
+                <article className="post post--sheet">
+                  <header className="post__head">
+                    <div className="post__avatar" aria-hidden="true"><CircleMark /></div>
+                    <div className="post__identity">
+                      <span className="post__author">haitai</span>
+                      <span className="post__handle">@t.huhaitai.com</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="iconbtn iconbtn--plain sheet__close"
+                      onClick={() => setActive(null)}
+                      aria-label="关闭"
+                    >
+                      {Ico.x}
+                    </button>
+                  </header>
+                  <div className="post__body">
+                    {active.text && <p className="post__text">{richText(active.text, '')}</p>}
+                    {active.blocks?.length ? <Body blocks={active.blocks} q="" /> : null}
+                  </div>
+                  <footer className="post__foot">
+                    <time className="post__time" dateTime={active.date}>{postTimeLabel(active.date)}</time>
+                    {active.media ? (
+                      <>
+                        <span className="post__dot" aria-hidden="true">·</span>
+                        <span className="post__media-count">{active.media} 张图片</span>
+                      </>
+                    ) : null}
+                    <span className="post__dot" aria-hidden="true">·</span>
+                    <div className="post__tools">
+                      <button type="button" className="tool" onClick={() => copy(active)}>
+                        {Ico.copy}
+                        <span>复制链接</span>
+                      </button>
+                    </div>
+                    <div className="sheet__nav">
+                      <button
+                        type="button"
+                        onClick={() => step(-1)}
+                        aria-label="上一条"
+                        aria-keyshortcuts="ArrowLeft"
+                        title="上一条（←）"
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => step(1)}
+                        aria-label="下一条"
+                        aria-keyshortcuts="ArrowRight"
+                        title="下一条（→）"
+                      >
+                        →
+                      </button>
+                    </div>
+                  </footer>
+                </article>
               </div>
             </div>
           </div>
