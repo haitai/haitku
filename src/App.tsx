@@ -83,12 +83,6 @@ const Ico = {
       <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
     </svg>
   ),
-  copy: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <rect x="9" y="9" width="11" height="11" rx="2.5" />
-      <path d="M15 5.5A2.5 2.5 0 0 0 12.5 3h-7A2.5 2.5 0 0 0 3 5.5v7A2.5 2.5 0 0 0 5.5 15" />
-    </svg>
-  ),
   external: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
       <path d="M14 4h6v6M20 4l-9 9" strokeLinecap="round" strokeLinejoin="round" />
@@ -331,18 +325,14 @@ function Body({ blocks, q, compact = false }: { blocks: Block[]; q: string; comp
 
 /* --------------------------------- 单个动态 -------------------------------- */
 
-const permalink = (id: string) => `${location.origin}${location.pathname}#p=${id}`;
-
 function PostCard({
   post,
   q,
   onOpen,
-  onCopy,
 }: {
   post: Post;
   q: string;
   onOpen: (p: Post) => void;
-  onCopy: (p: Post) => void;
 }) {
   return (
     <article
@@ -382,20 +372,6 @@ function PostCard({
             <span className="post__media-count">{post.media} 张图片</span>
           </>
         ) : null}
-        <span className="post__dot" aria-hidden="true">·</span>
-        <div className="post__tools">
-          <button
-            type="button"
-            className="tool"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCopy(post);
-            }}
-          >
-            {Ico.copy}
-            <span>复制链接</span>
-          </button>
-        </div>
       </footer>
     </article>
   );
@@ -411,7 +387,6 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [visible, setVisible] = useState(PAGE);
   const [active, setActive] = useState<Post | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem('haitku-theme');
     if (saved === 'light' || saved === 'dark') return saved;
@@ -571,20 +546,6 @@ export default function App() {
   const onQuery = (v: string) => {
     setQuery(v);
     resetVisible();
-  };
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 1800);
-  };
-
-  const copy = async (post: Post) => {
-    try {
-      await navigator.clipboard.writeText(permalink(post.id));
-      showToast('链接已复制');
-    } catch {
-      showToast(permalink(post.id));
-    }
   };
 
   const random = useCallback(() => {
@@ -763,7 +724,7 @@ export default function App() {
           <section className="year" key={group.year}>
             <div className="year__list">
               {group.items.map((post) => (
-                <PostCard key={post.id} post={post} q={keyword} onOpen={setActive} onCopy={copy} />
+                <PostCard key={post.id} post={post} q={keyword} onOpen={setActive} />
               ))}
             </div>
           </section>
@@ -816,7 +777,15 @@ export default function App() {
               <div className="wrap">
                 <article className="post post--sheet">
                   <header className="post__head">
-                    <div className="post__avatar" aria-hidden="true"><CircleMark /></div>
+                    <button
+                      type="button"
+                      className="post__avatar sheet__avatar-close"
+                      onClick={() => setActive(null)}
+                      aria-label="关闭"
+                      title="关闭"
+                    >
+                      <CircleMark />
+                    </button>
                     <div className="post__identity">
                       <span className="post__author">haitai</span>
                       <span className="post__handle">@t.huhaitai.com</span>
@@ -842,13 +811,6 @@ export default function App() {
                         <span className="post__media-count">{active.media} 张图片</span>
                       </>
                     ) : null}
-                    <span className="post__dot" aria-hidden="true">·</span>
-                    <div className="post__tools">
-                      <button type="button" className="tool" onClick={() => copy(active)}>
-                        {Ico.copy}
-                        <span>复制链接</span>
-                      </button>
-                    </div>
                     <div className="sheet__nav">
                       <button
                         type="button"
@@ -876,8 +838,6 @@ export default function App() {
           </div>
         )}
       </dialog>
-
-      {toast && <div className="toast">{toast}</div>}
     </div>
   );
 }

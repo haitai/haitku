@@ -510,35 +510,16 @@ html[data-theme='dark'] .post__text mark {
   color: var(--line-strong);
 }
 
-.post__tools {
-  display: flex;
-  align-items: center;
+.sheet__avatar-close {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
 }
 
-.tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 4px;
-  margin-left: -4px;
-  font-size: 12px;
-  color: var(--muted);
-  border-radius: var(--radius-btn);
-}
-
-.tool:hover {
-  color: var(--accent-link);
-  background: var(--surface-2);
-}
-
-.tool svg {
-  width: 15px;
-  height: 15px;
-}
-
-@media (hover: none) {
-  .tool span { display: none; }
-  .tool { margin-left: 0; }
+.sheet__avatar-close:hover {
+  opacity: 0.72;
 }
 
 /* ============================== 正文排版 ============================== */
@@ -993,21 +974,6 @@ html[data-theme='dark'] .is-hl {
 }
 
 /* ============================== 杂项 ============================== */
-
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 28px;
-  z-index: 90;
-  padding: 9px 16px;
-  font-size: 13px;
-  color: var(--bg);
-  background: var(--ink);
-  border-radius: var(--radius-btn);
-  transform: translateX(-50%);
-  box-shadow: var(--shadow-md);
-  animation: rise 0.15s ease-out;
-}
 
 .totop {
   position: fixed;
