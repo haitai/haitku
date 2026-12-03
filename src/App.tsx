@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import {
   useCallback,
   useDeferredValue,
@@ -202,24 +203,141 @@ function RunText({ r, q }: { r?: Run[]; q: string }) {
   );
 }
 
-function Figure({ block, compact }: { block: Extract<Block, { k: 'img' }>; compact: boolean }) {
+type ImageBlock = Extract<Block, { k: 'img' }>;
+
+const imageAlt = (block: ImageBlock) =>
+  block.alt && !/\.(png|jpe?g|gif|webp)$/i.test(block.alt) ? block.alt : '配图';
+
+/** 点击图片后的页内大图查看器 */
+function Lightbox({
+  images,
+  index,
+  onChange,
+  onClose,
+}: {
+  images: ImageBlock[];
+  index: number;
+  onChange: (i: number) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (!d.open) d.showModal();
+    return () => {
+      if (d.open) d.close();
+    };
+  }, []);
+
+  const step = (dir: 1 | -1) => onChange((index + dir + images.length) % images.length);
+  const current = images[index];
+
+  /* 挂到 body，避免嵌套在 sheet 对话框里时关闭灯箱连带关闭外层弹层 */
+  return createPortal(
+    <dialog
+      ref={ref}
+      className="lightbox"
+      aria-label="图片查看器"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      /* portal 的事件仍沿 React 树冒泡，拦住灯箱的 close 事件，避免关闭外层弹层 */
+      onClose={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === '/' || /^[rR]$/.test(e.key)) {
+          e.stopPropagation();
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          step(-1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          step(1);
+        }
+      }}
+    >
+      <button type="button" className="lightbox__close" onClick={onClose} aria-label="关闭图片查看器" title="关闭（Esc）">
+        {Ico.x}
+      </button>
+      <img className="lightbox__img" src={current.src} alt={imageAlt(current)} />
+      {images.length > 1 ? (
+        <>
+          <button type="button" className="lightbox__nav lightbox__nav--prev" onClick={() => step(-1)} aria-label="上一张" title="上一张（←）">←</button>
+          <button type="button" className="lightbox__nav lightbox__nav--next" onClick={() => step(1)} aria-label="下一张" title="下一张（→）">→</button>
+          <span className="lightbox__count">{index + 1} / {images.length}</span>
+        </>
+      ) : null}
+    </dialog>,
+    document.body,
+  );
+}
+
+/** 图片查看器：所有图片一行平铺，超宽显示箭头滚动，点击任意图片打开大图 */
+function MediaGallery({ images }: { images: ImageBlock[] }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  const [lightbox, setLightbox] = useState<number | null>(null);
+
+  const measure = useCallback(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    setOverflow(el.scrollWidth > el.clientWidth + 1);
+  }, []);
+
+  useEffect(() => {
+    measure();
+    const wrap = wrapRef.current;
+    const ro = new ResizeObserver(measure);
+    if (wrap) ro.observe(wrap);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [images.length, measure]);
+
+  const scrollStage = (dir: 1 | -1) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const first = el.querySelector<HTMLElement>('.gallery__item');
+    const step = first ? first.getBoundingClientRect().width + 8 : el.clientWidth * 0.8;
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
+
   return (
-    <figure className={`fig${compact ? ' fig--compact' : ''}`}>
-      <a
-        href={block.src}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <img
-          src={block.src}
-          alt={block.alt && !/\.(png|jpe?g|gif|webp)$/i.test(block.alt) ? block.alt : '配图'}
-          width={block.w}
-          height={block.h}
-          loading="lazy"
-          decoding="async"
-        />
-      </a>
+    <figure className="gallery">
+      <div className="gallery__stage-wrap" ref={wrapRef}>
+        <div className={`gallery__stage${overflow ? ' has-overflow' : ''}`} ref={stageRef}>
+          {images.map((block, i) => (
+            <button
+              type="button"
+              key={i}
+              className="gallery__item"
+              onClick={() => setLightbox(i)}
+              aria-label={`放大查看第 ${i + 1} 张图片`}
+              title="放大查看"
+            >
+              <img src={block.src} alt={imageAlt(block)} loading="lazy" decoding="async" onLoad={measure} />
+            </button>
+          ))}
+        </div>
+        {overflow ? (
+          <>
+            <button type="button" className="gallery__arrow gallery__arrow--prev" onClick={() => scrollStage(-1)} aria-label="向左翻看" title="向左翻看">←</button>
+            <button type="button" className="gallery__arrow gallery__arrow--next" onClick={() => scrollStage(1)} aria-label="向右翻看" title="向右翻看">→</button>
+          </>
+        ) : null}
+      </div>
+      {lightbox !== null ? (
+        <Lightbox images={images} index={lightbox} onChange={setLightbox} onClose={() => setLightbox(null)} />
+      ) : null}
     </figure>
   );
 }
@@ -227,18 +345,32 @@ function Figure({ block, compact }: { block: Extract<Block, { k: 'img' }>; compa
 /** 正文块渲染；compact 用于列表卡片，只做轻量预览 */
 function Body({ blocks, q, compact = false }: { blocks: Block[]; q: string; compact?: boolean }) {
   let num = 0;
+  type Segment =
+    | { kind: 'images'; images: ImageBlock[] }
+    | { kind: 'block'; block: Exclude<Block, ImageBlock> };
+  const segments: Segment[] = [];
+  for (const b of blocks) {
+    if (b.k === 'img') {
+      const last = segments[segments.length - 1];
+      if (last?.kind === 'images') last.images.push(b);
+      else segments.push({ kind: 'images', images: [b] });
+    } else {
+      segments.push({ kind: 'block', block: b });
+    }
+  }
+
   return (
     <div className={`body${compact ? ' body--compact' : ''}`}>
-      {blocks.map((b, i) => {
+      {segments.map((seg, i) => {
+        if (seg.kind === 'images') return <MediaGallery key={`g${i}`} images={seg.images} />;
+        const b = seg.block;
         if (b.k !== 'ol') num = 0;
         switch (b.k) {
-          case 'img':
-            return <Figure key={i} block={b} compact={compact} />;
           case 'hr':
-            return <hr key={i} className="body__hr" />;
+            return <hr key={`b${i}`} className="body__hr" />;
           case 'code':
             return (
-              <pre key={i} className="body__pre">
+              <pre key={`b${i}`} className="body__pre">
                 <code>{b.text}</code>
               </pre>
             );
@@ -246,7 +378,7 @@ function Body({ blocks, q, compact = false }: { blocks: Block[]; q: string; comp
           case 'file':
             return (
               <a
-                key={i}
+                key={`b${i}`}
                 className="body__link"
                 href={b.href}
                 target="_blank"
@@ -263,19 +395,19 @@ function Body({ blocks, q, compact = false }: { blocks: Block[]; q: string; comp
           case 'h2':
           case 'h3':
             return (
-              <p key={i} className={`body__h body__h--${b.k}`}>
+              <p key={`b${i}`} className={`body__h body__h--${b.k}`}>
                 <RunText r={b.r} q={q} />
               </p>
             );
           case 'quote':
             return (
-              <blockquote key={i} className="body__quote">
+              <blockquote key={`b${i}`} className="body__quote">
                 <RunText r={b.r} q={q} />
               </blockquote>
             );
           case 'ul':
             return (
-              <p key={i} className="body__li">
+              <p key={`b${i}`} className="body__li">
                 <span className="body__bullet" aria-hidden="true" />
                 <span>
                   <RunText r={b.r} q={q} />
@@ -285,7 +417,7 @@ function Body({ blocks, q, compact = false }: { blocks: Block[]; q: string; comp
           case 'ol':
             num += 1;
             return (
-              <p key={i} className="body__li body__li--num">
+              <p key={`b${i}`} className="body__li body__li--num">
                 <span className="body__num" aria-hidden="true">
                   {num}
                 </span>
@@ -296,7 +428,7 @@ function Body({ blocks, q, compact = false }: { blocks: Block[]; q: string; comp
             );
           case 'todo':
             return (
-              <p key={i} className={`body__li body__todo${b.done ? ' is-done' : ''}`}>
+              <p key={`b${i}`} className={`body__li body__todo${b.done ? ' is-done' : ''}`}>
                 <span className="body__check" aria-hidden="true">
                   {b.done ? '✓' : ''}
                 </span>
@@ -307,13 +439,13 @@ function Body({ blocks, q, compact = false }: { blocks: Block[]; q: string; comp
             );
           case 'toggle':
             return (
-              <p key={i} className="body__h body__h--h3">
+              <p key={`b${i}`} className="body__h body__h--h3">
                 <RunText r={b.r} q={q} />
               </p>
             );
           default:
             return (
-              <p key={i} className="body__p">
+              <p key={`b${i}`} className="body__p">
                 <RunText r={b.r} q={q} />
               </p>
             );
@@ -571,6 +703,8 @@ export default function App() {
         return;
       }
       if (typing) return;
+      /* 图片大图查看器打开时不切换条目 / 不触发随机或搜索 */
+      if (document.querySelector('dialog.lightbox[open]')) return;
       if (active && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
         step(e.key === 'ArrowLeft' ? -1 : 1);
@@ -766,7 +900,9 @@ export default function App() {
       <dialog
         ref={dialogRef}
         className="sheet"
-        onClose={() => setActive(null)}
+        onClose={(e) => {
+          if (e.target === dialogRef.current) setActive(null);
+        }}
         onClick={(e) => {
           if (e.target === dialogRef.current) setActive(null);
         }}
@@ -781,8 +917,8 @@ export default function App() {
                       type="button"
                       className="post__avatar sheet__avatar-close"
                       onClick={() => setActive(null)}
-                      aria-label="关闭"
-                      title="关闭"
+                      aria-label="返回"
+                      title="返回"
                     >
                       <CircleMark />
                     </button>
