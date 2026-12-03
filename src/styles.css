@@ -127,13 +127,13 @@ button {
   content: '';
   position: absolute;
   inset: 0;
-  background: url('/cover_light.jpg') no-repeat 58% 44% / cover;
-  opacity: 0.3;
+  background: url('/cover_light.jpg') no-repeat 58% 51% / cover;
+  opacity: 0.5;
 }
 
 html[data-theme='dark'] .profile__cover::after {
   background-image: url('/cover.jpg');
-  opacity: 0.26;
+  opacity: 0.5;
 }
 
 .profile__content {
