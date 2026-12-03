@@ -251,7 +251,12 @@ async function downloadImage(blockId, value, index) {
 
     await fs.mkdir(MEDIA_DIR, { recursive: true });
     await fs.writeFile(path.join(MEDIA_DIR, `${blockId}.${ext}`), out);
-    await fs.rm(path.join(MEDIA_DIR, `${blockId}.${extFromName(name)}`), { force: true });
+    /* 原始文件名本身可能就是 .webp：此时旧文件名与产出文件相同，
+       不能删，否则会把刚写好的图片删掉，却在 posts.json 里留下 /media/ 引用。 */
+    const legacyExt = extFromName(name);
+    if (legacyExt !== ext) {
+      await fs.rm(path.join(MEDIA_DIR, `${blockId}.${legacyExt}`), { force: true });
+    }
 
     const after = await sharp(out, { animated: isGif }).metadata();
     const result = {
@@ -468,6 +473,19 @@ async function main() {
     })
   );
   if (images.length) process.stdout.write('\n');
+
+  /* 兜底校验：凡是写进数据的本地图片，文件必须真实存在，
+     避免再次出现 posts.json 引用 /media/ 但文件没落盘的情况。 */
+  for (const [blockId, media] of mediaMap) {
+    if (!media.src?.startsWith('/media/')) continue;
+    const file = path.join(MEDIA_DIR, path.basename(media.src));
+    try {
+      const st = await fs.stat(file);
+      if (!st.size) throw new Error('空文件');
+    } catch {
+      throw new Error(`本地图片缺失：${blockId} → ${file}`);
+    }
+  }
 
   /* 组装条目 */
   const posts = [];
