@@ -193,7 +193,7 @@ html[data-theme='dark'] .profile__cover::after {
   z-index: 40;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0px solid var(--line);
 }
 
 .toolbar__inner {
