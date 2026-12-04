@@ -321,7 +321,7 @@ function MediaGallery({ images }: { images: ImageBlock[] }) {
               key={i}
               className="gallery__item"
               onClick={() => setLightbox(i)}
-              aria-label={`放大查看第 ${i + 1} 张图片`}
+              aria-label={`放大查看第${i + 1}张图片`}
               title="放大查看"
             >
               <img src={block.src} alt={imageAlt(block)} loading="lazy" decoding="async" onLoad={measure} />
@@ -501,7 +501,7 @@ function PostCard({
         {post.media ? (
           <>
             <span className="post__dot" aria-hidden="true">·</span>
-            <span className="post__media-count">{post.media} 张图片</span>
+            <span className="post__media-count">{post.media}张图片</span>
           </>
         ) : null}
       </footer>
@@ -738,7 +738,7 @@ export default function App() {
               <p className="profile__bio">
                 {loading
                   ? '正在从 Notion 取回数据…'
-                  : `从 2007 年写到今天，${nf.format(posts.length)} 条流水账都在这儿。`}
+                  : `从 2007 年写到今天，累计 ${nf.format(posts.length)} 条动态。`}
               </p>
             </div>
           </div>
@@ -944,7 +944,7 @@ export default function App() {
                     {active.media ? (
                       <>
                         <span className="post__dot" aria-hidden="true">·</span>
-                        <span className="post__media-count">{active.media} 张图片</span>
+                        <span className="post__media-count">{active.media}张图片</span>
                       </>
                     ) : null}
                     <div className="sheet__nav">
