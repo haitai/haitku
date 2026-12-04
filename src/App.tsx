@@ -738,7 +738,7 @@ export default function App() {
               <p className="profile__bio">
                 {loading
                   ? '正在从 Notion 取回数据…'
-                  : `从 2007 年写到今天，累计 ${nf.format(posts.length)} 条动态。`}
+                  : `从 2007 年到今天，累计 ${nf.format(posts.length)} 条动态。`}
               </p>
             </div>
           </div>
