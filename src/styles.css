@@ -1054,6 +1054,8 @@ html[data-theme='dark'] .is-hl {
 
 .sheet__close {
   margin-left: auto;
+  align-self: flex-start;
+  height: 34px;
 }
 
 .post--sheet .body {
